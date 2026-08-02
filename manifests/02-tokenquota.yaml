@@ -1,0 +1,20 @@
+apiVersion: kovern.io/v1alpha1
+kind: TokenQuota
+metadata:
+  # Plate's agents-factory-api governance endpoints look up TokenQuota/
+  # LivelockPolicy by an exact Get(namespace, name=agentID) — the CR name
+  # must match the Agent's name exactly, no suffix, for it to show up in
+  # the Plate governance UI (see apis/agents-factory/internal/api/governance.go).
+  name: payments-assistant
+  namespace: team-payments
+  labels:
+    kovern.io/team: payments
+spec:
+  targetRef:
+    kind: ServiceAccount
+    name: payments-assistant
+  billingScope:
+    maxFinancialBudget: "5"   # $5 hard cap per renewal period
+    renewalInterval: Daily
+    softLimitPct: 80           # warn at $4
+  enforcementAction: SuspendWorkload

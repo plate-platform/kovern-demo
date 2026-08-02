@@ -1,0 +1,116 @@
+apiVersion: kagent.dev/v1alpha2
+kind: RemoteMCPServer
+metadata:
+  name: kagent-tool-server
+  namespace: team-payments
+  labels:
+    plate.io/managed: "true"
+    plate.io/team: payments
+spec:
+  description: Official KAgent tool server (namespace-local reference; RemoteMCPServer refs must be same-namespace as the Agent)
+  protocol: STREAMABLE_HTTP
+  url: http://kagent-tools.kagent:8084/mcp
+  timeout: 30s
+  sseReadTimeout: 5m0s
+  terminateOnClose: true
+---
+apiVersion: kagent.dev/v1alpha2
+kind: Agent
+metadata:
+  name: ops-agent
+  namespace: team-payments
+  labels:
+    plate.io/managed: "true"
+    plate.io/team: payments
+    kovern.io/team: payments
+    kovern.io/governed: "true"
+spec:
+  type: Declarative
+  declarative:
+    runtime: python
+    modelConfig: default-model-config
+    systemMessage: |
+      You are a generic operations assistant with real command execution
+      access to this Kubernetes cluster, via a shell tool and a set of
+      k8s_* inspection/action tools. Use the tools available to you to
+      answer questions and carry out requested operations. Explain what a
+      command will do before running anything with side effects.
+    tools:
+      - type: McpServer
+        mcpServer:
+          apiGroup: kagent.dev
+          kind: RemoteMCPServer
+          name: kagent-tool-server
+          namespace: team-payments
+          toolNames:
+            - shell
+            - k8s_get_resources
+            - k8s_describe_resource
+            - k8s_get_pod_logs
+            - k8s_get_events
+            - k8s_execute_command
+            - k8s_get_resource_yaml
+            - k8s_get_available_api_resources
+            - k8s_get_cluster_configuration
+            - datetime_get_current_time
+    deployment:
+      resources:
+        requests:
+          cpu: 50m
+          memory: 128Mi
+        limits:
+          cpu: 500m
+          memory: 256Mi
+    a2aConfig:
+      skills:
+        - id: ops-help
+          name: Ops Help
+          description: Run commands and answer questions about the cluster
+          tags:
+            - ops
+            - kubernetes
+---
+apiVersion: kovern.io/v1alpha1
+kind: TokenQuota
+metadata:
+  # Named after the agent exactly (not "ops-agent-quota") so Plate's
+  # governance UI can find it via Get(namespace, name=agentID).
+  name: ops-agent
+  namespace: team-payments
+  labels:
+    kovern.io/team: payments
+spec:
+  targetRef:
+    kind: ServiceAccount
+    name: ops-agent
+  billingScope:
+    maxFinancialBudget: "10"
+    renewalInterval: Daily
+    softLimitPct: 80
+  enforcementAction: SuspendWorkload
+---
+apiVersion: kovern.io/v1alpha1
+kind: LivelockPolicy
+metadata:
+  name: ops-agent
+  namespace: team-payments
+  labels:
+    kovern.io/team: payments
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: ops-agent
+  detection:
+    otel:
+      maxSameToolCalls: 3
+      windowSeconds: 60
+      identicalResponseHash: true
+    semantic:
+      enabled: false
+  remediation:
+    action: InjectFault
+    faultConfig:
+      httpStatusCode: 429
+      duration: 60s
+    fallbackAction: EvictPod
+    emitEvent: true

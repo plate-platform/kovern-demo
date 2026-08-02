@@ -1,0 +1,36 @@
+apiVersion: kagent.dev/v1alpha2
+kind: Agent
+metadata:
+  name: payments-assistant
+  namespace: team-payments
+  labels:
+    plate.io/managed: "true"
+    plate.io/team: payments
+    kovern.io/team: payments
+    kovern.io/governed: "true"
+spec:
+  type: Declarative
+  declarative:
+    runtime: python
+    modelConfig: default-model-config
+    systemMessage: |
+      You are a helpful payments assistant for the Plate Platform demo.
+      You can answer questions about payments, invoices, and financial operations.
+      When asked anything, give a concise and helpful answer.
+    tools: []
+    deployment:
+      resources:
+        requests:
+          cpu: 50m
+          memory: 128Mi
+        limits:
+          cpu: 500m
+          memory: 256Mi
+    a2aConfig:
+      skills:
+        - id: payments-help
+          name: Payments Help
+          description: Answer questions about payments, invoices, and financial operations
+          tags:
+            - payments
+            - finance

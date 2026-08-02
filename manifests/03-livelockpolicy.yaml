@@ -1,0 +1,30 @@
+apiVersion: kovern.io/v1alpha1
+kind: LivelockPolicy
+metadata:
+  # Named after the agent exactly (not "payments-livelock") so Plate's
+  # governance UI can find it via Get(namespace, name=agentID). Selector is
+  # scoped to just this agent's own pods (app.kubernetes.io/name) rather than
+  # the whole team label, so per-agent LivelockPolicy CRs don't double-apply
+  # to each other's pods.
+  name: payments-assistant
+  namespace: team-payments
+  labels:
+    kovern.io/team: payments
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: payments-assistant
+  detection:
+    otel:
+      maxSameToolCalls: 3
+      windowSeconds: 60
+      identicalResponseHash: true
+    semantic:
+      enabled: false          # enable with ANTHROPIC_API_KEY set in kovern-system
+  remediation:
+    action: InjectFault
+    faultConfig:
+      httpStatusCode: 429
+      duration: 60s
+    fallbackAction: EvictPod
+    emitEvent: true

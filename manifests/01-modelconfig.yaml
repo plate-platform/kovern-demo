@@ -1,0 +1,16 @@
+apiVersion: kagent.dev/v1alpha2
+kind: ModelConfig
+metadata:
+  name: default-model-config
+  namespace: team-payments
+  labels:
+    plate.io/managed: "true"
+    plate.io/team: payments
+    kovern.io/governed: "true"
+spec:
+  provider: Anthropic
+  model: claude-haiku-4-5-20251001
+  apiKeySecret: anthropic-credentials
+  apiKeySecretKey: ANTHROPIC_API_KEY
+  anthropic:
+    maxTokens: 4096
